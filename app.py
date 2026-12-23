@@ -1,5 +1,9 @@
 
+
 import streamlit as st
+
+from config import GOOGLE_API_KEY
+
 from src.voice_input import recognize_speech
 from src.voice_output import text_to_speech, detect_language
 from src.embeddings import get_embedding_model
@@ -19,148 +23,225 @@ from utils.validation import validate_user_input
 from utils.logger import logger
 
 
-# Page configuration
+# --------------------------------------------------
+# PAGE CONFIGURATION
+# --------------------------------------------------
+
 st.set_page_config(
     page_title="MediChatBot",
     page_icon="🩺",
     layout="centered"
 )
 
+
+# --------------------------------------------------
+# APP TITLE
+# --------------------------------------------------
+
 st.title("🩺 MediChatBot")
 st.caption("Your AI-powered medical information assistant")
+
+
+# --------------------------------------------------
+# TEMPORARY GEMINI API KEY DIAGNOSTICS
+# --------------------------------------------------
+
+st.write("Gemini key loaded:", bool(GOOGLE_API_KEY))
+
+st.write(
+    "Gemini key length:",
+    len(GOOGLE_API_KEY.strip()) if GOOGLE_API_KEY else 0
+)
+
+st.write(
+    "Gemini key starts with AIza:",
+    GOOGLE_API_KEY.strip().startswith("AIza") if GOOGLE_API_KEY else False
+)
+
+
+# --------------------------------------------------
+# INITIALIZE CHAT HISTORY
+# --------------------------------------------------
 
 initialize_chat_history()
 
 
-# Initialize the chatbot
+# --------------------------------------------------
+# INITIALIZE CHATBOT
+# --------------------------------------------------
+
 @st.cache_resource
 def initialize_chatbot():
-    embedding_model = get_embedding_model()
-    vector_store = connect_vector_store(embedding_model)
+
+    embeddings = get_embedding_model()
+
+    vector_store = connect_vector_store(embeddings)
+
     llm = get_gemini_model()
 
-    return create_rag_chain(vector_store, llm)
+    rag_chain = create_rag_chain(
+        vector_store,
+        llm
+    )
+
+    return rag_chain
 
 
-# Sidebar
+# --------------------------------------------------
+# SIDEBAR
+# --------------------------------------------------
+
 with st.sidebar:
-    st.header("MediChatBot")
-    st.write("Ask questions about medical conditions.")
 
-    if st.button("Clear Chat"):
+    st.header("⚙️ Settings")
+
+    if st.button("🗑️ Clear Chat History"):
         clear_chat_history()
         st.rerun()
 
 
-# Display previous messages
-for message in get_chat_history():
+# --------------------------------------------------
+# LANGUAGE SELECTION
+# --------------------------------------------------
+
+selected_language = st.selectbox(
+    "🌐 Select your language",
+    ["English", "Telugu", "Hindi", "Kannada"]
+)
+
+
+# --------------------------------------------------
+# DISPLAY CHAT HISTORY
+# --------------------------------------------------
+
+chat_history = get_chat_history()
+
+for message in chat_history:
+
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
 
-# User input
+# --------------------------------------------------
+# VOICE INPUT
+# --------------------------------------------------
 
-# Voice input
-st.subheader("🎙️ Voice Assistant")
+st.subheader("🎤 Voice Input")
 
-selected_language = st.selectbox(
-    "Choose your speaking language",
-    ["English", "Telugu", "Hindi", "Kannada"]
-)
+audio_value = st.audio_input("Record your question")
 
-audio_recording = st.audio_input("Record your question")
+if audio_value:
 
-voice_question = None
+    with st.spinner("Recognizing your speech..."):
 
-if st.button("Convert Voice to Text"):
-    if audio_recording is not None:
-        with st.spinner("Recognizing your speech..."):
-            voice_question = recognize_speech(
-                audio_recording.getvalue(),
+        try:
+
+            recognized_text = recognize_speech(
+                audio_value,
                 selected_language
             )
 
-        if voice_question and not voice_question.startswith(
-            ("Sorry,", "Speech recognition", "Audio processing")
-        ):
-            st.success("Recognized: " + voice_question)
-        else:
-            st.warning(voice_question)
-    else:
-        st.warning("Please record your question first.")
+            if recognized_text:
 
-# Text input
+                st.success("Recognized question:")
+                st.write(recognized_text)
+
+                st.session_state["voice_question"] = recognized_text
+
+            else:
+
+                st.warning("Could not recognize your speech. Please try again.")
+
+        except Exception as e:
+
+            logger.exception("Voice recognition error")
+            st.error("Voice recognition failed.")
+            st.exception(e)
+
+
+# --------------------------------------------------
+# TEXT / VOICE QUESTION
+# --------------------------------------------------
+
+voice_question = st.session_state.pop("voice_question", None)
+
 user_question = st.chat_input("Ask your medical question...")
 
-# Use voice question if submitted
-if voice_question and not voice_question.startswith(
-    ("Sorry,", "Speech recognition", "Audio processing")
-):
+if voice_question:
     user_question = voice_question
 
 
-if user_question:
-    is_valid, message = validate_user_input(user_question)
+# --------------------------------------------------
+# GENERATE ANSWER
+# --------------------------------------------------
 
-    if not is_valid:
-        st.warning(message)
+if user_question:
+
+    if not validate_user_input(user_question):
+
+        st.warning("Please enter a valid medical question.")
 
     else:
+
         add_message("user", user_question)
 
         with st.chat_message("user"):
             st.markdown(user_question)
 
         with st.chat_message("assistant"):
+
             with st.spinner("Finding relevant medical information..."):
+
                 try:
+
                     rag_chain = initialize_chatbot()
-                    response,sources = rag_chain(user_question,language=selected_language)
+
+                    response, sources = rag_chain(
+                        user_question,
+                        language=selected_language
+                    )
 
                     st.markdown(response)
+
                     add_message("assistant", response)
+
+                    # SOURCES
                     if sources:
+
                         with st.expander("📚 Sources used for this answer"):
+
                             for source in sources:
-                                st.write(
-                                    f"📄 {source['file']} — Page {source['page']}"
-                                )
+                                st.write(f"📄 {source}")
 
-                    try:
-                        answer_language = detect_language(response)
-                        audio_response = text_to_speech(
-                            response,
-                            answer_language
-                        )
+                    # VOICE OUTPUT
+                    answer_language = detect_language(response)
 
-                        st.audio(
-                            audio_response.getvalue(),
-                            format="audio/mp3"
-                        )
+                    audio_response = text_to_speech(
+                        response,
+                        answer_language
+                    )
 
-                    except Exception:
-                        logger.exception("Text-to-speech error")
-                        st.warning("Unable to generate audio. Please try again.")
-                    
-
-                    # Explore More - External Resources
-                    resources = get_external_resources(user_question)
-
-                    if resources:
-                        with st.expander(
-                            "🌐 Explore More - Trusted Medical Resources"
-                        ):
-                            st.write(
-                                "Want to learn more? "
-                                "Explore these trusted medical sources:"
-                            )
-
-                            for resource in resources:
-                                st.markdown(
-                                    f"[{resource['name']}]"
-                                    f"({resource['url']})"
-                                )
+                    st.audio(
+                        audio_response,
+                        format="audio/mp3"
+                    )
 
                 except Exception as e:
+
                     logger.exception("Error generating response")
+
+                    st.error("Something went wrong while generating the answer.")
+
                     st.exception(e)
+
+
+# --------------------------------------------------
+# MEDICAL DISCLAIMER
+# --------------------------------------------------
+
+st.divider()
+
+st.caption(
+    "⚠️ MediChatBot provides educational medical information only. "
+    "It is not a substitute for professional medical advice, diagnosis, or treatment."
+)
