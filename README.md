@@ -46,14 +46,28 @@ Users can interact with the chatbot through text or voice in English, Telugu, Hi
 
 ## 🧠 System Architecture
 
-1. User enters a medical question through text or voice.
-2. Voice input is converted into text when applicable.
-3. Multilingual questions are translated into English for retrieval.
-4. Hugging Face generates embeddings.
-5. Pinecone retrieves the most relevant medical document chunks.
-6. Retrieved context is passed to Google Gemini.
-7. Gemini generates a context-aware response in the user's selected language.
-8. The chatbot displays the answer, source references, and audio output.
+
+```mermaid
+flowchart TB
+    A["Medical PDF"] --> B["Document Loader"]
+    B --> C["Text Splitter"]
+    C --> D["Hugging Face Embeddings"]
+    D --> E[("Pinecone Vector Database")]
+
+    U["User"] --> UI["Streamlit Interface"]
+    UI --> Q["Text / Voice Input"]
+    Q --> L["Language Handling"]
+    L --> EMB["Question Embedding"]
+    EMB --> R["Retrieve Top 3 Chunks"]
+    E --> R
+    R --> G["Google Gemini LLM"]
+    L --> G
+    G --> ANS["Multilingual Answer"]
+    ANS --> SRC["Source References"]
+    ANS --> TTS["gTTS Voice Output"]
+    SRC --> OUT["Final Response"]
+    TTS --> OUT
+    OUT --> UI
 
 ## 📚 Medical Knowledge Base
 
