@@ -161,8 +161,6 @@ if user_question:
                                     f"({resource['url']})"
                                 )
 
-                except Exception:
+                except Exception as e:
                     logger.exception("Error generating response")
-                    st.error(
-                        "Something went wrong. Please try again."
-                    )
+                    st.exception(e)
