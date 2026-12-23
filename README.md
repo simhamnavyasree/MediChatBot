@@ -68,8 +68,11 @@ flowchart TB
     SRC --> OUT["Final Response"]
     TTS --> OUT
     OUT --> UI
+```
 
 ## 📚 Medical Knowledge Base
+
+
 
 The project uses a medical PDF knowledge base generated from MedlinePlus health topic information.
 
