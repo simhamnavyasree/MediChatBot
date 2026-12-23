@@ -12,3 +12,4 @@ python-dotenv
 gTTS
 SpeechRecognition
 langchain-text-splitters
+torchvision
