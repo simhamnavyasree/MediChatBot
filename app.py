@@ -1,8 +1,5 @@
 
-
 import streamlit as st
-
-from config import GOOGLE_API_KEY
 
 from src.voice_input import recognize_speech
 from src.voice_output import text_to_speech, detect_language
@@ -43,23 +40,6 @@ st.caption("Your AI-powered medical information assistant")
 
 
 # --------------------------------------------------
-# TEMPORARY GEMINI API KEY DIAGNOSTICS
-# --------------------------------------------------
-
-st.write("Gemini key loaded:", bool(GOOGLE_API_KEY))
-
-st.write(
-    "Gemini key length:",
-    len(GOOGLE_API_KEY.strip()) if GOOGLE_API_KEY else 0
-)
-
-st.write(
-    "Gemini key starts with AIza:",
-    GOOGLE_API_KEY.strip().startswith("AIza") if GOOGLE_API_KEY else False
-)
-
-
-# --------------------------------------------------
 # INITIALIZE CHAT HISTORY
 # --------------------------------------------------
 
@@ -96,7 +76,9 @@ with st.sidebar:
     st.header("⚙️ Settings")
 
     if st.button("🗑️ Clear Chat History"):
+
         clear_chat_history()
+
         st.rerun()
 
 
@@ -119,6 +101,7 @@ chat_history = get_chat_history()
 for message in chat_history:
 
     with st.chat_message(message["role"]):
+
         st.markdown(message["content"])
 
 
@@ -144,18 +127,23 @@ if audio_value:
             if recognized_text:
 
                 st.success("Recognized question:")
+
                 st.write(recognized_text)
 
                 st.session_state["voice_question"] = recognized_text
 
             else:
 
-                st.warning("Could not recognize your speech. Please try again.")
+                st.warning(
+                    "Could not recognize your speech. Please try again."
+                )
 
         except Exception as e:
 
             logger.exception("Voice recognition error")
+
             st.error("Voice recognition failed.")
+
             st.exception(e)
 
 
@@ -163,11 +151,17 @@ if audio_value:
 # TEXT / VOICE QUESTION
 # --------------------------------------------------
 
-voice_question = st.session_state.pop("voice_question", None)
+voice_question = st.session_state.pop(
+    "voice_question",
+    None
+)
 
-user_question = st.chat_input("Ask your medical question...")
+user_question = st.chat_input(
+    "Ask your medical question..."
+)
 
 if voice_question:
+
     user_question = voice_question
 
 
@@ -186,6 +180,7 @@ if user_question:
         add_message("user", user_question)
 
         with st.chat_message("user"):
+
             st.markdown(user_question)
 
         with st.chat_message("assistant"):
@@ -205,15 +200,26 @@ if user_question:
 
                     add_message("assistant", response)
 
-                    # SOURCES
+
+                    # ------------------------------------------
+                    # DISPLAY SOURCES
+                    # ------------------------------------------
+
                     if sources:
 
-                        with st.expander("📚 Sources used for this answer"):
+                        with st.expander(
+                            "📚 Sources used for this answer"
+                        ):
 
                             for source in sources:
+
                                 st.write(f"📄 {source}")
 
+
+                    # ------------------------------------------
                     # VOICE OUTPUT
+                    # ------------------------------------------
+
                     answer_language = detect_language(response)
 
                     audio_response = text_to_speech(
@@ -226,11 +232,14 @@ if user_question:
                         format="audio/mp3"
                     )
 
+
                 except Exception as e:
 
                     logger.exception("Error generating response")
 
-                    st.error("Something went wrong while generating the answer.")
+                    st.error(
+                        "Something went wrong while generating the answer."
+                    )
 
                     st.exception(e)
 
@@ -243,5 +252,6 @@ st.divider()
 
 st.caption(
     "⚠️ MediChatBot provides educational medical information only. "
-    "It is not a substitute for professional medical advice, diagnosis, or treatment."
+    "It is not a substitute for professional medical advice, diagnosis, "
+    "or treatment."
 )
