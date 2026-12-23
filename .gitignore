@@ -1,0 +1,11 @@
+
+venv/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+.ipynb_checkpoints/
+.DS_Store
+logs/
+data/medical_pdfs/
+data/medical_xml/
